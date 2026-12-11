@@ -1,11 +1,20 @@
 import contractions
 import emoji
+import html
 import re
 import unicodedata
 
+import nltk
 from nltk import WordNetLemmatizer, pos_tag
 from nltk.corpus import stopwords, wordnet
 from nltk.tokenize import TweetTokenizer
+
+
+for resource in ("corpora/stopwords", "corpora/wordnet", "taggers/averaged_perceptron_tagger_eng"):
+    try:
+        nltk.data.find(f"{resource}.zip")
+    except LookupError:
+        nltk.download(resource.split("/")[1], quiet=True)
 
 
 SKIN_TONE = re.compile(r"_(?:light|medium-light|medium|medium-dark|dark)_skin_tone")
@@ -15,11 +24,18 @@ tweet_tokenizer  = TweetTokenizer()
 lemmatizer = WordNetLemmatizer()
 
 
+def fix_encoding(text):
+    text = html.unescape(text)
+    text = text.replace("\\n", " ")
+    return text.replace("\u2019", "'")
+
+
 def clean_text(text, keep_hashtags=True, keep_emoji=True):
+    text = fix_encoding(text)
     text = re.sub(r"https?://\S+|www\.\S+", "", text)
     text = re.sub(r"@\w+", "", text)
     text = re.sub(r"#" if keep_hashtags else r"#\w+", "", text)
-    text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(r"</?[A-Za-z][^>]*>", "", text)
     if keep_emoji:
         text = emoji.demojize(text, delimiters=(" ", " "))
         text = SKIN_TONE.sub("", text)
